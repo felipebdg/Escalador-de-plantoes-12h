@@ -71,7 +71,7 @@ const DIAS=['Domingo','Segunda','Terca','Quarta','Quinta','Sexta','Sabado'];
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const KEY='escala-plantoes-v1';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S={cfg:{mes:'2026-11',hs:30,hm:0,maxfs:1,pr:5},func:[],un:{},sel:0,res:null,tab:'equipe',erro:'',modo:'cal',fix:{}};
+let S={cfg:{mes:'2026-11',hs:30,hm:120,maxfs:1,pr:5},func:[],un:{},sel:0,res:null,tab:'equipe',erro:'',modo:'cal',fix:{}};
 try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.func)S=Object.assign(S,o,{res:null,erro:''});}}catch(e){}
 if(!S.func.length)for(let i=1;i<=8;i++)S.func.push({nome:'Funcionario '+i,ativo:true,peso:1,horas:0});
 function save(){try{localStorage.setItem(KEY,JSON.stringify({cfg:S.cfg,func:S.func,un:S.un,sel:S.sel,tab:S.tab,fix:S.fix}));document.getElementById('saved').textContent='Salvo neste navegador';}catch(e){}}
@@ -80,45 +80,106 @@ const isFds=d=>[5,6,0].includes(d.getDay());
 const blocoFds=d=>{const c=new Date(d);if(c.getDay()===6)c.setDate(c.getDate()-1);if(c.getDay()===0)c.setDate(c.getDate()-2);return key(c)};
 const parseISO=s=>{const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 
-/* ---------- Algoritmo (mesma lógica do script original) ---------- */
+/* ---------- Algoritmo: busca global (têmpera simulada) com troca/reajuste retroativo ---------- */
+const WH=30000,WU=10000,WNP=3000,WCON=400,WTRI=1500,WFAIR=300,WWE=200;
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gerar(){
   const [ano,mes]=S.cfg.mes.split('-').map(Number);
   if(!ano||!mes||mes<1||mes>12)return{erro:'Mês inválido. Escolha o mês na aba Regras.'};
   const F=S.func.filter(f=>f.nome.trim()&&f.ativo);
   if(F.length<2)return{erro:'Cadastre pelo menos 2 funcionários ativos.'};
   if(new Set(F.map(f=>f.nome.trim())).size!==F.length)return{erro:'Há nomes repetidos na equipe. Use nomes diferentes.'};
-  const total=new Date(ano,mes,0).getDate();
-  const h={},pl={},pf={},ult={},blo={},rec={},ind={};
-  F.forEach(f=>{const n=f.nome.trim();h[n]=0;pl[n]=0;pf[n]=0;ult[n]=null;blo[n]={};rec[n]=0;
-    ind[n]=new Set(S.un[n]||[]);(S.un[n]||[]).forEach(s=>{if(isFds(parseISO(s)))rec[n]++;});});
-  const linhas=[],avisos=[],nomes=new Set(F.map(f=>f.nome.trim()));
-  const fx=(d,t)=>(t==='Diurno'&&d.getDay()!==0)?[]:(S.fix[key(d)+'|'+t]||[]).filter((x,i,a)=>x&&nomes.has(x)&&a.indexOf(x)===i).slice(0,2);
-  const fxDia=d=>fx(d,'Diurno').concat(fx(d,'Noturno'));
-  for(let i=1;i<=total;i++){const d=new Date(ano,mes-1,i);if(isFds(d))['Diurno','Noturno'].forEach(t=>fx(d,t).forEach(n=>{const k=blocoFds(d);blo[n][k]=(blo[n][k]||0)+1;}));}
-  const meta=f=>f.horas>0?f.horas:(S.cfg.hm>0?S.cfg.hm:S.cfg.hs*4);
-  for(let dia=1;dia<=total;dia++){
-    const data=new Date(ano,mes-1,dia),ds=data.getDay();
-    const turnos=ds===0?[['Diurno','07:00-19:00'],['Noturno','19:00-07:00']]:[['Noturno','19:00-07:00']];
-    turnos.forEach(([t,hr])=>{
-      const fixos=fx(data,t);
-      const disp=F.filter(f=>{const n=f.nome.trim();
-        if(fixos.includes(n)||fxDia(new Date(ano,mes-1,dia+1)).includes(n))return false;
-        if(ind[n].has(key(data)))return false;
-        if(ult[n]&&key(ult[n])===key(new Date(data.getTime()-86400000)))return false;
-        if(isFds(data)&&(blo[n][blocoFds(data)]||0)>=S.cfg.maxfs)return false;
-        return true;});
-      const nota=f=>{const n=f.nome.trim();return(Number(f.peso)||1)+rec[n]*S.cfg.pr+Math.max(0,meta(f)-h[n])/12};
-      disp.sort((a,b)=>nota(b)-nota(a));
-      const esco=fixos.map(n=>F.find(f=>f.nome.trim()===n)).concat(disp).slice(0,2);
-      esco.forEach(f=>{const n=f.nome.trim(),man=fixos.includes(n);
-        if(man){if(ind[n].has(key(data)))avisos.push('dia '+dia+': '+n+' está marcado como indisponível');
-          if(ult[n]&&key(ult[n])===key(new Date(data.getTime()-86400000)))avisos.push('dia '+dia+': '+n+' trabalha em dias seguidos');}
-        h[n]+=12;pl[n]++;ult[n]=new Date(data);
-        if(isFds(data)){pf[n]++;const k=blocoFds(data);if(!man)blo[n][k]=(blo[n][k]||0)+1;if(rec[n]>0)rec[n]--;}});
-      linhas.push({data,dia:DIAS[ds],t,hr,a:esco[0]?esco[0].nome.trim():'SEM COBERTURA',b:esco[1]?esco[1].nome.trim():'SEM COBERTURA',ok:esco.length===2,fds:isFds(data),ma:!!esco[0]&&fixos.includes(esco[0].nome.trim()),mb:!!esco[1]&&fixos.includes(esco[1].nome.trim())});
-    });
+  const total=new Date(ano,mes,0).getDate(),P=F.length,names=F.map(f=>f.nome.trim()),idx={};
+  names.forEach((n,i)=>idx[n]=i);
+  const MAXFS=Math.max(1,S.cfg.maxfs||1);
+  const SL=[],bm={};let nb=0;
+  for(let dia=1;dia<=total;dia++){const data=new Date(ano,mes-1,dia),ds=data.getDay();
+    (ds===0?['Diurno','Noturno']:['Noturno']).forEach(t=>{const fds=isFds(data);let blk=-1;
+      if(fds){const k=blocoFds(data);if(!(k in bm))bm[k]=nb++;blk=bm[k];}
+      SL.push({data,dia:DIAS[ds],ds,t,hr:t==='Diurno'?'07:00-19:00':'19:00-07:00',day:dia,start:dia*24+(t==='Diurno'?7:19),dk:key(data),fds,blk});});}
+  const N=SL.length;
+  const capN=F.map(f=>Math.floor((f.horas>0?f.horas:(S.cfg.hm>0?S.cfg.hm:120))/12));
+  const NP=F.map(f=>Math.max(0,Math.floor(f.np||0)));
+  const UN=names.map(n=>{const st=new Set(S.un[n]||[]);return Uint8Array.from(SL,s=>st.has(s.dk)?1:0)});
+  const rec=names.map(n=>(S.un[n]||[]).filter(s=>s.startsWith(S.cfg.mes)&&isFds(parseISO(s))).length);
+  // metas suaves de equilíbrio
+  const tgt=new Array(P).fill(0);let rem=Math.max(0,2*N-NP.reduce((a,b)=>a+b,0));
+  let act=[];for(let i=0;i<P;i++){if(NP[i]>0)tgt[i]=NP[i];else act.push(i);}
+  for(let g=0;g<P&&act.length;g++){const sp=act.reduce((a,i)=>a+(Number(F[i].peso)||1),0);
+    const ex=act.filter(i=>rem*(Number(F[i].peso)||1)/sp>capN[i]);
+    if(!ex.length){act.forEach(i=>tgt[i]=rem*(Number(F[i].peso)||1)/sp);break;}
+    ex.forEach(i=>{tgt[i]=capN[i];rem-=capN[i];});act=act.filter(i=>!ex.includes(i));}
+  const WEs=SL.filter(s=>s.fds).length*2;
+  let raw=rec.map(r=>WEs/P+r*S.cfg.pr/5);const sr=raw.reduce((a,b)=>a+b,0)||1;
+  const tWE=raw.map(x=>x*WEs/sr);
+  // turnos fixos
+  const nomes=new Set(names);
+  const fx=(sl,t)=>(t==='Diurno'&&sl.ds!==0)?[]:(S.fix[sl.dk+'|'+t]||[]).filter((x,i,a)=>x&&nomes.has(x)&&a.indexOf(x)===i).slice(0,2);
+  const A=[new Int16Array(N).fill(-1),new Int16Array(N).fill(-1)],LK=[new Uint8Array(N),new Uint8Array(N)];
+  SL.forEach((sl,s)=>fx(sl,sl.t).forEach((n,i)=>{A[i][s]=idx[n];LK[i][s]=1;}));
+  const cnt=new Int16Array(Math.max(nb,1)),L=new Int16Array(N);
+  function pc(p,col){
+    let m=0;for(let s=0;s<N;s++)if(A[0][s]===p||A[1][s]===p)L[m++]=s;
+    let c=0,wf=0;cnt.fill(0);
+    for(let i=0;i<m;i++){const s=L[i],sl=SL[s];
+      if(UN[p][s]){c+=WH;col&&col.push([s,'está marcado como indisponível']);}
+      if(sl.blk>=0){wf++;if(++cnt[sl.blk]>MAXFS){c+=WH;col&&col.push([s,'excede o limite de plantões no fim de semana']);}}}
+    for(let i=0;i<m;i++){const a=SL[L[i]];
+      for(let j=i+1;j<m;j++){const b=SL[L[j]],dd=b.day-a.day;if(dd>1)break;
+        if(b.start===a.start+12){c+=WH;col&&col.push([L[j],'faria 24h seguidas de plantão']);}
+        else if(dd===0){c+=WH;col&&col.push([L[j],'dois turnos no mesmo dia']);}
+        else if(a.fds&&b.fds){c+=WH;col&&col.push([L[j],'dias seguidos no fim de semana']);}
+        else c+=WCON;}}
+    for(let i=0;i+2<m;i++){const d0=SL[L[i]].day;
+      for(let j=i+1;j<m;j++)if(SL[L[j]].day===d0+1)for(let k=j+1;k<m;k++)if(SL[L[k]].day===d0+2){c+=WTRI;break;}}
+    if(NP[p]>0)c+=WNP*Math.abs(m-NP[p]);
+    else{if(m>capN[p]){c+=WH*(m-capN[p]);if(col)for(let i=capN[p];i<m;i++)col.push([L[i],'ultrapassa o máximo de horas mensais']);}
+      c+=WFAIR*(m-tgt[p])*(m-tgt[p]);}
+    c+=WWE*(wf-tWE[p])*(wf-tWE[p]);
+    return c;}
+  const cp=new Float64Array(P);
+  const free=[];for(let s=0;s<N;s++)for(let k=0;k<2;k++)if(!LK[k][s])free.push([s,k]);
+  let best=null,bestC=Infinity;const t0=Date.now();
+  for(let run=0;run<4&&(run===0||Date.now()-t0<3500);run++){
+    const R=rng((Date.now()+run*7919)>>>0),ri=n=>Math.floor(R()*n);
+    free.forEach(([s,k])=>{let q,g=0;do{q=ri(P);g++}while((q===A[1-k][s]||UN[q][s])&&g<20);A[k][s]=q===A[1-k][s]?-1:q;});
+    let unc=0;for(let s=0;s<N;s++)for(let k=0;k<2;k++)if(A[k][s]<0)unc++;
+    let tot=unc*WU;for(let p=0;p<P;p++){cp[p]=pc(p);tot+=cp[p];}
+    const IT=200000,T0=600,T1=4;let runBest=tot,snap=[A[0].slice(),A[1].slice()];
+    if(!free.length)break;
+    for(let it=0;it<IT;it++){
+      const T=T0*Math.pow(T1/T0,it/IT);
+      if(R()<0.5){
+        const [s,k]=free[ri(free.length)],old=A[k][s];let q=ri(P+1)-1;if(q===P)q=-1;
+        if(q===old||(q>=0&&q===A[1-k][s]))continue;
+        const co=old>=0?cp[old]:0,cq=q>=0?cp[q]:0;A[k][s]=q;
+        const no=old>=0?pc(old):0,nq=q>=0?pc(q):0;
+        const d=(no-co)+(nq-cq)+((q<0?WU:0)-(old<0?WU:0));
+        if(d<=0||R()<Math.exp(-d/T)){if(old>=0)cp[old]=no;if(q>=0)cp[q]=nq;tot+=d;}else A[k][s]=old;
+      }else{
+        const [s1,k1]=free[ri(free.length)],[s2,k2]=free[ri(free.length)];
+        const p=A[k1][s1],q=A[k2][s2];if(p===q||s1===s2)continue;
+        if((q>=0&&A[1-k1][s1]===q)||(p>=0&&A[1-k2][s2]===p))continue;
+        A[k1][s1]=q;A[k2][s2]=p;
+        const np_=p>=0?pc(p):0,nq=q>=0?pc(q):0;
+        const d=(np_-(p>=0?cp[p]:0))+(nq-(q>=0?cp[q]:0));
+        if(d<=0||R()<Math.exp(-d/T)){if(p>=0)cp[p]=np_;if(q>=0)cp[q]=nq;tot+=d;}else{A[k1][s1]=p;A[k2][s2]=q;}
+      }
+      if(tot<runBest-1e-9){runBest=tot;snap=[A[0].slice(),A[1].slice()];}
+    }
+    if(runBest<bestC){bestC=runBest;best=snap;}
   }
-  return{linhas,avisos,resumo:F.map(f=>{const n=f.nome.trim();return{n,pl:pl[n],h:h[n],pf:pf[n]}})};
+  if(best){A[0].set(best[0]);A[1].set(best[1]);}
+  // remove qualquer violação restante (nunca quebrar regra: prefere deixar sem cobertura)
+  const col=[];for(let p=0;p<P;p++)pc(p,col);
+  col.forEach(([s,r])=>{const p=-2;for(let k=0;k<2;k++)if(!LK[k][s]&&A[k][s]>=0&&r){const q=A[k][s];
+    const c2=[];pc(q,c2);if(c2.some(x=>x[0]===s&&x[1]===r))A[k][s]=-1;}});
+  const avisos=[],col2=[];for(let p=0;p<P;p++){const c=[];pc(p,c);c.forEach(([s,r])=>{if((LK[0][s]&&A[0][s]===p)||(LK[1][s]&&A[1][s]===p)){const m='dia '+SL[s].day+' ('+SL[s].t+'): '+names[p]+' '+r;if(!avisos.includes(m))avisos.push(m);}});}
+  const h=new Array(P).fill(0),pl=new Array(P).fill(0),pf=new Array(P).fill(0);
+  const linhas=SL.map((sl,s)=>{const x=A[0][s],y=A[1][s];
+    [x,y].forEach(p=>{if(p>=0){h[p]+=12;pl[p]++;if(sl.fds)pf[p]++;}});
+    return{data:sl.data,dia:sl.dia,t:sl.t,hr:sl.hr,a:x>=0?names[x]:'SEM COBERTURA',b:y>=0?names[y]:'SEM COBERTURA',ok:x>=0&&y>=0,fds:sl.fds,ma:!!LK[0][s],mb:!!LK[1][s]};});
+  return{linhas,avisos,resumo:names.map((n,i)=>({n,pl:pl[i],h:h[i],pf:pf[i],np:NP[i],cap:capN[i]*12}))};
 }
 
 /* ---------- Interface ---------- */
@@ -130,11 +191,12 @@ function view(){tabs();const v=document.getElementById('view');
   else if(S.tab==='manual')v.innerHTML=vManual();
   else if(S.tab==='regras')v.innerHTML=vRegras();
   else v.innerHTML=vEscala();}
-function vEquipe(){return `<div class="card"><h2>Equipe</h2><p class="mu">Desmarque “Ativo” para tirar alguém da escala neste mês. Peso maior dá prioridade na escolha. Horas mensais 0 usa a meta geral.</p>
-<div class="tw"><table><tr><th>Nome</th><th>Ativo</th><th>Peso</th><th>Horas mensais</th><th></th></tr>
+function vEquipe(){return `<div class="card"><h2>Equipe</h2><p class="mu">Desmarque “Ativo” para tirar alguém da escala neste mês. Peso maior dá prioridade na escolha. Nº de plantões (0 = automático): quando preenchido, é prioridade sobre peso e limite de horas. Máx. horas mensais 0 usa o limite geral.</p>
+<div class="tw"><table><tr><th>Nome</th><th>Ativo</th><th>Peso</th><th>Nº de plantões</th><th>Máx. horas mensais</th><th></th></tr>
 ${S.func.map((f,i)=>`<tr><td><input type="text" data-f="${i}" data-k="nome" value="${esc(f.nome)}" aria-label="Nome"></td>
 <td><input type="checkbox" data-f="${i}" data-k="ativo" ${f.ativo?'checked':''} aria-label="Ativo"></td>
 <td><input type="number" step="0.1" min="0" data-f="${i}" data-k="peso" value="${f.peso}" aria-label="Peso"></td>
+<td><input type="number" min="0" data-f="${i}" data-k="np" value="${f.np||0}" aria-label="Número de plantões"></td>
 <td><input type="number" min="0" data-f="${i}" data-k="horas" value="${f.horas}" aria-label="Horas mensais"></td>
 <td><button class="s" data-del="${i}">Remover</button></td></tr>`).join('')}</table></div>
 <p><button class="s" id="add">Adicionar funcionário</button></p></div>`}
@@ -168,9 +230,8 @@ function vManual(){
 <div class="tw"><table><tr><th>Data</th><th>Dia</th><th>Turno</th><th>Funcionário 1</th><th>Funcionário 2</th></tr>${rows}</table></div></div>`}
 function vRegras(){const c=S.cfg;return `<div class="card"><h2>Regras da escala</h2><div class="f">
 <label>Mês<input type="month" data-c="mes" value="${c.mes}"></label>
-<label>Horas semanais<input type="number" min="0" data-c="hs" value="${c.hs}"><small>Meta mensal = horas semanais × 4</small></label>
-<label>Horas mensais (geral)<input type="number" min="0" data-c="hm" value="${c.hm}"><small>0 usa a meta semanal</small></label>
-<label>Máx. plantões por fim de semana<input type="number" min="1" data-c="maxfs" value="${c.maxfs}"><small>Sexta a domingo contam juntos</small></label>
+<label>Máximo de horas mensais (geral)<input type=\"number\" min=\"0\" data-c=\"hm\" value=\"${c.hm||120}\"><small>Teto, não meta fixa. Padrão 120 h. Pode ser ajustado por pessoa na aba Equipe</small></label>
+<label>Máx. plantões por fim de semana<input type="number" min="1" data-c="maxfs" value="${c.maxfs}"><small>Sexta a domingo contam juntos. Com 2, os turnos nunca ficam no mesmo dia nem em dias seguidos (ex.: sexta + domingo)</small></label>
 <label>Peso de recuperação de fim de semana<input type="number" min="0" data-c="pr" value="${c.pr}"><small>Quem perdeu fins de semana por indisponibilidade tem prioridade</small></label></div></div>`}
 function vCal(r){
   const [a,m]=S.cfg.mes.split('-').map(Number),total=new Date(a,m,0).getDate(),ini=(new Date(a,m-1,1).getDay()+6)%7;
@@ -187,7 +248,7 @@ function vEscala(){
   const falta=r.linhas.filter(l=>!l.ok).length;
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>${r.titulo}</h2><div class="row"><button class="s" data-modo="cal" aria-pressed="${S.modo!=='tab'}">Calendário</button><button class="s" data-modo="tab" aria-pressed="${S.modo==='tab'}">Tabela</button><button class="s" id="copy">Copiar para planilha</button></div></div>
 <p class="${falta?'no':'ok'} tag">${falta?falta+' turno(s) sem cobertura completa':'Todos os turnos cobertos'}</p>
-${r.avisos.length?'<p class="no">Conferir ajustes manuais: '+r.avisos.map(esc).join('; ')+'.</p>':''}<div class="chips">${r.resumo.map(x=>`<div class="chip">${esc(x.n)}<b>${x.pl} plantões</b><span class="mu">${x.h} h · ${x.pf} em fim de semana</span></div>`).join('')}</div></div>
+${r.avisos.length?'<p class="no">Conferir ajustes manuais: '+r.avisos.map(esc).join('; ')+'.</p>':''}<div class="chips">${r.resumo.map(x=>`<div class="chip">${esc(x.n)}<b>${x.pl} plantões</b><span class="mu">${x.h} h (máx. ${x.cap}) · ${x.pf} em fim de semana${x.np?' · meta '+x.np:''}</span></div>`).join('')}</div></div>
 ${S.modo==='tab'?'':vCal(r)}<div class="card tw" ${S.modo==='tab'?'':'hidden'}><table><tr><th>Data</th><th>Dia</th><th>Turno</th><th>Horário</th><th>Funcionário 1</th><th>Funcionário 2</th><th>Status</th></tr>
 ${r.linhas.map(l=>`<tr class="${l.ok?(l.fds?'wk':''):'bad'}"><td>${String(l.data.getDate()).padStart(2,'0')}/${String(l.data.getMonth()+1).padStart(2,'0')}/${l.data.getFullYear()}</td><td>${l.dia}</td><td>${l.t}</td><td>${l.hr}</td><td>${l.ma?'📌 ':''}${esc(l.a)}</td><td>${l.mb?'📌 ':''}${esc(l.b)}</td><td>${l.ok?'OK':'ATENÇÃO'}</td></tr>`).join('')}</table></div>`}
 
@@ -195,7 +256,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){S.tab=t.dataset.tab;save();view();}
   else if(t.id==='gen'){const r=gerar();if(r.erro){S.erro=r.erro;S.res=null;}else{S.erro='';const [a,m]=S.cfg.mes.split('-').map(Number);r.titulo='Escala de '+MESES[m-1]+' de '+a;S.res=r;}S.tab='escala';view();scrollTo(0,0);}
-  else if(t.id==='add'){S.func.push({nome:'Funcionario '+(S.func.length+1),ativo:true,peso:1,horas:0});save();view();}
+  else if(t.id==='add'){S.func.push({nome:'Funcionario '+(S.func.length+1),ativo:true,peso:1,horas:0,np:0});save();view();}
   else if(t.dataset.del){const i=+t.dataset.del;if(confirm('Remover '+S.func[i].nome+'?')){S.func.splice(i,1);S.sel=0;save();view();}}
   else if(t.dataset.day){const n=S.func[S.sel].nome.trim();const a=new Set(S.un[n]||[]);a.has(t.dataset.day)?a.delete(t.dataset.day):a.add(t.dataset.day);S.un[n]=[...a];save();view();}
   else if(t.id==='clrfx'){Object.keys(S.fix).forEach(k=>{if(k.startsWith(S.cfg.mes))delete S.fix[k]});save();view();}
