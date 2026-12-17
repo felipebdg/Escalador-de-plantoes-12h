@@ -55,7 +55,9 @@ tr.wk td{background:var(--wk)}tr.bad td{background:var(--badbg)}
 .leg{color:var(--mu);font-size:13px;margin:0 0 10px}
 @media(max-width:760px){.cal{grid-template-columns:1fr}.hd,.em{display:none}.dw{display:inline}.cd{flex-direction:row;align-items:center;gap:12px}.dn{flex-direction:column;align-items:flex-start;min-width:62px}.shs{flex:1}}
 .pl.m{font-weight:700}
-.pl.m{font-weight:700}
+.hn{font-size:10px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.cd.hol{background:var(--hl)}tr.hol td{background:var(--hl)}
+.d.h:not([aria-pressed=true]):not([aria-pressed=mixed]){background:var(--hl)}
 button.pl{display:block;width:100%;background:none;border:0;border-radius:4px;color:inherit;text-align:left;padding:1px 3px;cursor:pointer;font-family:inherit}
 button.pl:hover{background:var(--ac2)}
 .pl.sel{outline:2px solid var(--ac);background:var(--ac2)}
@@ -64,9 +66,6 @@ button.pl:hover{background:var(--ac2)}
 .d[aria-pressed=mixed]{border-color:var(--bad);background:var(--badbg);font-weight:700}
 .toast{position:sticky;top:0;z-index:5;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;margin-bottom:12px}
 .toast.no{border-color:var(--bad);background:var(--badbg)}
-.hn{font-size:10px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
-.cd.hol{background:var(--hl)}tr.hol td{background:var(--hl)}
-.d.h:not([aria-pressed=true]):not([aria-pressed=mixed]){background:var(--hl)}
 .pl.sg1{background:rgba(29,150,70,.28)}.pl.sg0{background:var(--badbg)}.pl.dim{opacity:.28}.pl.hi{background:var(--ac2);font-weight:700}
 .bar{height:6px;background:var(--ln);border-radius:3px;margin-top:6px;min-width:110px}.bar i{display:block;height:100%;border-radius:3px}
 button[aria-pressed=true].s{background:var(--ac2);color:var(--ac);border-color:var(--ac)}
@@ -101,7 +100,7 @@ const blocoFds=d=>{const c=new Date(d);if(c.getDay()===6)c.setDate(c.getDate()-1
 const parseISO=s=>{const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 
 /* ---------- Algoritmo: busca global (têmpera simulada) com troca/reajuste retroativo ---------- */
-const WH=30000,WU=10000,WNP=3000,WCON=400,WTRI=1500,WFAIR=300,WWE=200,WPAR=8000,WPREF=200;
+const WH=30000,WU=10000,WNP=3000,WCON=400,WTRI=1500,WFAIR=300,WWE=200,WPAR=8000;
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gerar(opts){
   opts=opts||{};const MES=opts.mes||S.cfg.mes;
@@ -121,13 +120,12 @@ function gerar(opts){
   const N=SL.length;
   const capN=F.map(f=>Math.floor((f.horas>0?f.horas:(S.cfg.hm>0?S.cfg.hm:120))/12));
   const NP=F.map(f=>Math.max(0,Math.floor(f.np||0)));
-  const DESC=Math.max(12,Number(S.cfg.desc)||12),DDm=Math.ceil((DESC+12)/24)+1,PF=F.map(f=>f.pref||'');
+  const DESC=Math.max(12,Number(S.cfg.desc)||12),DDm=Math.ceil((DESC+12)/24)+1;
   const lastPrev=new Date(ano,mes-1,0);
   const PV=names.map(n=>{if(opts.mes)return null;const v=(S.prev&&S.prev[n])||'';return(v==='N'||(v==='D'&&lastPrev.getDay()===0))?{day:0,start:v==='D'?7:19,fds:isFds(lastPrev)}:null;});
   const PRL=(S.pares||[]).map(q=>[idx[q.a],idx[q.b],q.tipo]).filter(q=>q[0]!==undefined&&q[1]!==undefined);
   const UN=names.map(n=>{const st=new Set(S.un[n]||[]);return Uint8Array.from(SL,s=>(st.has(s.dk)||st.has(s.dk+'|'+s.t[0]))?1:0)});
   const rec=names.map(n=>[...new Set((S.un[n]||[]).filter(s=>s.startsWith(MES)).map(s=>s.slice(0,10)))].filter(s=>isFds(parseISO(s))).length);
-  // metas suaves de equilíbrio
   const tgt=new Array(P).fill(0);let rem=Math.max(0,2*N-NP.reduce((a,b)=>a+b,0));
   let act=[];for(let i=0;i<P;i++){if(NP[i]>0)tgt[i]=NP[i];else act.push(i);}
   for(let g=0;g<P&&act.length;g++){const sp=act.reduce((a,i)=>a+(Number(F[i].peso)||1),0);
@@ -137,7 +135,6 @@ function gerar(opts){
   const WEs=SL.filter(s=>s.fds).length*2;
   let raw=rec.map(r=>WEs/P+r*S.cfg.pr/5);const sr=raw.reduce((a,b)=>a+b,0)||1;
   const tWE=raw.map(x=>x*WEs/sr);
-  // turnos fixos
   const nomes=new Set(names);
   const fx=(sl,t)=>(t==='Diurno'&&sl.ds!==0)?[]:(S.fix[sl.dk+'|'+t]||[]).filter((x,i,a)=>x&&nomes.has(x)&&a.indexOf(x)===i).slice(0,2);
   const A=[new Int16Array(N).fill(-1),new Int16Array(N).fill(-1)],LK=[new Uint8Array(N),new Uint8Array(N)];
@@ -155,7 +152,6 @@ function gerar(opts){
     let m=0;for(let s=0;s<N;s++)if(A[0][s]===p||A[1][s]===p)L[m++]=s;
     let c=0,wf=0;cnt.fill(0);
     for(let i=0;i<m;i++){const s=L[i],sl=SL[s];
-      if(PF[p]&&sl.ds===0&&((PF[p]==='D'&&sl.t==='Noturno')||(PF[p]==='N'&&sl.t==='Diurno')))c+=WPREF;
       if(UN[p][s]){c+=WH;col&&col.push([s,'está marcado como indisponível']);}
       if(sl.blk>=0){wf++;if(++cnt[sl.blk]>MAXFS){c+=WH;col&&col.push([s,'excede o limite de plantões no fim de semana']);}}}
     if(PV[p])for(let j=0;j<m;j++){const b=SL[L[j]];if(b.day>DDm)break;c+=pr2(PV[p],b,L[j],col);}
@@ -201,16 +197,14 @@ function gerar(opts){
     if(runBest<bestC){bestC=runBest;best=snap;}
   }
   if(best){A[0].set(best[0]);A[1].set(best[1]);}
-  // remove qualquer violação restante (nunca quebrar regra: prefere deixar sem cobertura)
   const col=[];for(let p=0;p<P;p++)pc(p,col);
-  col.forEach(([s,r])=>{const p=-2;for(let k=0;k<2;k++)if(!LK[k][s]&&A[k][s]>=0&&r){const q=A[k][s];
+  col.forEach(([s,r])=>{for(let k=0;k<2;k++)if(!LK[k][s]&&A[k][s]>=0&&r){const q=A[k][s];
     const c2=[];pc(q,c2);if(c2.some(x=>x[0]===s&&x[1]===r))A[k][s]=-1;}});
-  const avisos=[],col2=[];for(let p=0;p<P;p++){const c=[];pc(p,c);c.forEach(([s,r])=>{if((LK[0][s]&&A[0][s]===p)||(LK[1][s]&&A[1][s]===p)){const m='dia '+SL[s].day+' ('+SL[s].t+'): '+names[p]+' '+r;if(!avisos.includes(m))avisos.push(m);}});}
   const h=new Array(P).fill(0),pl=new Array(P).fill(0),pf=new Array(P).fill(0);
   const linhas=SL.map((sl,s)=>{const x=A[0][s],y=A[1][s];
     [x,y].forEach(p=>{if(p>=0){h[p]+=12;pl[p]++;if(sl.fds)pf[p]++;}});
     return{idx:s,ea:false,eb:false,data:sl.data,dia:sl.dia,t:sl.t,hr:sl.hr,a:x>=0?names[x]:'SEM COBERTURA',b:y>=0?names[y]:'SEM COBERTURA',ok:x>=0&&y>=0,fds:sl.fds,ma:!!FIXLK[0][s],mb:!!FIXLK[1][s],ka:false,kb:false};});
-  return{score:bestC,linhas,avisos,resumo:names.map((n,i)=>({n,pl:pl[i],h:h[i],pf:pf[i],np:NP[i],cap:capN[i]*12}))};
+  return{score:bestC,linhas,avisos:[],resumo:names.map((n,i)=>({n,pl:pl[i],h:h[i],pf:pf[i],np:NP[i],cap:capN[i]*12}))};
 }
 
 /* ---------- Validação das regras (usada após trocas manuais) ---------- */
@@ -228,7 +222,6 @@ function analisar(r){
     const ix=per[n],f=cf[n],st=new Set(S.un[n]||[]),cnt={};
     ix.forEach(i=>{const l=L[i],k=key(l.data);
       if(st.has(k)||st.has(k+'|'+l.t[0]))add(i,n,'está marcado como indisponível',true);
-      if(f&&f.pref&&l.data.getDay()===0&&((f.pref==='D'&&l.t==='Noturno')||(f.pref==='N'&&l.t==='Diurno')))add(i,n,'está num turno contrário à preferência',false);
       if(l.fds){const b=blocoFds(l.data);cnt[b]=(cnt[b]||0)+1;if(cnt[b]>MAXFS)add(i,n,'excede o limite de '+MAXFS+' plantão(ões) no fim de semana',true);}});
     const objs=[];const v=usePrev?(S.prev[n]||''):'';
     if(v==='N'||(v==='D'&&lastPrev&&lastPrev.getDay()===0))objs.push({day:0,start:v==='D'?7:19,fds:isFds(lastPrev),i:-1});
@@ -281,7 +274,6 @@ function tabs(){const n=document.getElementById('tabs');n.innerHTML=TABS.map(([k
 function view(){tabs();const v=document.getElementById('view');
   const m={equipe:vEquipe,indisp:vIndisp,feriados:vFeriados,manual:vManual,regras:vRegras,ferr:vFerr};
   v.innerHTML=(m[S.tab]||vEscala)();}
-/* feriados */
 function pascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mm=Math.floor((h+l-7*m+114)/31),dd=((h+l-7*m+114)%31)+1;return new Date(y,mm-1,dd)}
 function feriadosBR(y){const f={},p=pascoa(y),add=(d,n)=>{f[key(d)]=n},off=n=>new Date(p.getFullYear(),p.getMonth(),p.getDate()+n);
   [[1,1,'Confraternização Universal'],[3,29,'Aniversário de Curitiba (municipal)'],[4,21,'Tiradentes'],[5,1,'Dia do Trabalho'],[9,7,'Independência'],[9,8,'N. Sra. da Luz (municipal Curitiba)'],[10,12,'N. Sra. Aparecida'],[11,2,'Finados'],[11,15,'Proclamação da República'],[11,20,'Consciência Negra'],[12,25,'Natal']].forEach(([m,d,n])=>add(new Date(y,m-1,d),n));
@@ -296,14 +288,13 @@ function vFeriados(){
   return `<div class="card"><h2>Feriados de ${MESES[m-1]} de ${a}</h2><p class="mu">Os feriados só ganham uma cor de destaque (roxo), diferente do fim de semana, para facilitar a leitura. Não alteram nenhuma regra.</p>
 <div class="row" style="margin-bottom:12px"><button class="s" data-act="holbr">Adicionar feriados nacionais e de Curitiba de ${a}</button><button class="s" data-act="holclr">Limpar feriados do mês</button></div>
 <div class="grid">${cel}</div><p class="mu">${lista.length?lista.map(esc).join(' · '):'Nenhum feriado marcado neste mês.'}</p></div>`}
-function vEquipe(){return `<div class="card"><h2>Equipe</h2><p class="mu">Desmarque “Ativo” para tirar alguém da escala neste mês. Peso maior dá prioridade. Nº de plantões (0 = automático) é prioridade sobre peso e limite de horas. Máx. horas mensais 0 usa o limite geral. Preferência vale só para os domingos, que têm dois turnos.</p>
-<div class="tw"><table><tr><th>Nome</th><th>Ativo</th><th>Peso</th><th>Nº de plantões</th><th>Máx. horas mensais</th><th>Preferência (domingo)</th><th></th></tr>
+function vEquipe(){return `<div class="card"><h2>Equipe</h2><p class="mu">Desmarque “Ativo” para tirar alguém da escala neste mês. Peso maior dá prioridade. Nº de plantões (0 = automático) é prioridade sobre peso e limite de horas. Máx. horas mensais 0 usa o limite geral.</p>
+<div class="tw"><table><tr><th>Nome</th><th>Ativo</th><th>Peso</th><th>Nº de plantões</th><th>Máx. horas mensais</th><th></th></tr>
 ${S.func.map((f,i)=>`<tr><td><input type="text" data-f="${i}" data-k="nome" value="${esc(f.nome)}" aria-label="Nome" style="border-left:4px solid ${cor(f.nome.trim()||'x')}"></td>
 <td><input type="checkbox" data-f="${i}" data-k="ativo" ${f.ativo?'checked':''} aria-label="Ativo"></td>
 <td><input type="number" step="0.1" min="0" data-f="${i}" data-k="peso" value="${f.peso}" aria-label="Peso"></td>
 <td><input type="number" min="0" data-f="${i}" data-k="np" value="${f.np||0}" aria-label="Número de plantões"></td>
 <td><input type="number" min="0" data-f="${i}" data-k="horas" value="${f.horas}" aria-label="Horas mensais"></td>
-<td><select data-f="${i}" data-k="pref" aria-label="Preferência"><option value="">Sem preferência</option><option value="D" ${f.pref==='D'?'selected':''}>Prefere Diurno</option><option value="N" ${f.pref==='N'?'selected':''}>Prefere Noturno</option></select></td>
 <td><button class="s" data-del="${i}">Remover</button></td></tr>`).join('')}</table></div>
 <p><button class="s" id="add">Adicionar funcionário</button></p></div>`}
 function vIndisp(){
@@ -357,10 +348,8 @@ function vFerr(){const T=S.teste;
 <div class="card"><h2>Autoteste das regras</h2><p class="mu">Gera 6 meses seguidos com a equipe e as regras atuais e confere se alguma regra foi violada.</p>
 ${S.busy?`<p class="tag">⏳ ${esc(S.busy)}</p>`:'<button class="p" data-act="teste">Rodar autoteste</button>'}
 ${T?`<div class="tw"><table><tr><th>Mês</th><th>Turnos sem cobertura</th><th>Conflitos graves</th><th>Avisos leves</th><th>Tempo</th></tr>${T.map(x=>x.erro?`<tr class="bad"><td>${x.ms}</td><td colspan="4">${esc(x.erro)}</td></tr>`:`<tr class="${x.unc||x.hard?'bad':''}"><td>${x.ms}</td><td>${x.unc}</td><td>${x.hard}</td><td>${x.soft}</td><td>${x.ms2} ms</td></tr>`).join('')}</table></div>`:''}</div>`}
-/* escala */
 function stats(r){const hard=r.conf.filter(c=>c.hard).length,soft=r.conf.filter(c=>!c.hard&&/seguidos/.test(c.msg)).length,
-  unc=r.linhas.reduce((a,l)=>a+(l.a==='SEM COBERTURA')+(l.b==='SEM COBERTURA'),0),hs=r.resumo.filter(x=>!x.np).map(x=>x.h);
-  return{hard,soft,unc,amp:hs.length?Math.max(...hs)-Math.min(...hs):0}}
+  unc=r.linhas.reduce((a,l)=>a+(l.a==='SEM COBERTURA')+(l.b==='SEM COBERTURA'),0);return{hard,soft,unc}}
 function sugest(i,k){const id=i+':'+k;if(id in SUGC)return SUGC[id];
   const r=S.res,p=S.pick,base=new Set(r.conf.filter(c=>c.hard).map(c=>c.msg));
   const L2=r.linhas.map(l=>({data:l.data,t:l.t,fds:l.fds,a:l.a,b:l.b}));
@@ -378,8 +367,6 @@ function vCal(r){
   for(let d=1;d<=total;d++){const ls=by[d]||[],fds=ls[0]&&ls[0].fds,hol=ls[0]&&isHol(ls[0].data),bad=ls.some(l=>!l.ok||(l.cf||[]).some(c=>c.hard));
     h+=`<div class="cd ${fds?'wk':''} ${hol?'hol':''} ${bad?'bad':''}"><div class="dn"><b>${d}</b>${hol?`<span class="hn" title="${esc(holNome(ls[0].data))}">★ ${esc(holNome(ls[0].data))}</span>`:''}<span class="dw">${ls[0]?ls[0].dia:''}</span></div><div class="shs">${ls.map(l=>`<div class="sh"><i title="${l.hr}">${l.t[0]}</i><div>${pl(l,0)}${pl(l,1)}</div></div>`).join('')}</div></div>`;}
   return `<p class="leg noprint">D = diurno 07:00–19:00 · N = noturno 19:00–07:00. Amarelo = fim de semana, roxo = feriado, vermelho = sem cobertura ou conflito. 📌 fixo, ✏️ alterado, 🔒 travado. Para trocar, clique numa pessoa e depois em outra: verde = troca sem conflito, vermelho = fere regra.</p><div class="cal">${h}</div>`}
-function textoPessoa(n){const r=S.res,[a,m]=S.cfg.mes.split('-').map(Number),ls=r.linhas.filter(l=>l.a===n||l.b===n);
-  return 'Plantões de '+n+' em '+MESES[m-1]+' de '+a+':\n'+ls.map(l=>'• '+l.dia.slice(0,3)+' '+pad(l.data.getDate())+'/'+pad(l.data.getMonth()+1)+' – '+l.t+' ('+l.hr+')').join('\n')+'\nTotal: '+ls.length+' plantões ('+ls.length*12+' h)'}
 function vEscala(){
   if(S.erro)return `<div class="card msg">${esc(S.erro)}</div>`;
   const busy=S.busy?`<div class="toast ok" role="status">⏳ ${esc(S.busy)}</div>`:'';
@@ -389,34 +376,31 @@ function vEscala(){
   const sel=(l,k)=>{const v=k?l.b:l.a;return `<select data-ed="${l.idx}:${k}" aria-label="Funcionário ${k+1}"><option value="SEM COBERTURA">— sem cobertura —</option>${nomes.map(n=>`<option value="${esc(n)}" ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
   const duros=r.conf.filter(c=>c.hard),leves=r.conf.filter(c=>!c.hard);
   const lst=a=>'<ul>'+a.map(c=>`<li>${esc(c.msg)}</li>`).join('')+'</ul>';
-  const vars=S.vars?`<div class="card noprint"><h2>Variações geradas</h2><div class="chips">${S.vars.map((v,i)=>{const t=v.st;return `<div class="chip"><b>Opção ${i+1}</b><span class="mu">${t.unc} sem cobertura · ${t.hard} conflito(s) · ${t.soft} dias seguidos · diferença de ${t.amp} h entre pessoas</span><button class="s" data-act="usevar" data-i="${i}">Usar esta</button></div>`}).join('')}</div><p><button class="s" data-act="novars">Descartar variações</button></p></div>`:'';
   return `${r.toast?`<div class="toast ${r.toast.hard?'no':'ok'} noprint" role="alert">${esc(r.toast.txt)}</div>`:''}${busy}<div class="card"><div class="row" style="justify-content:space-between"><h2>${r.titulo}</h2>
 <div class="row noprint"><button class="s" data-modo="cal" aria-pressed="${S.modo!=='tab'}">Calendário</button><button class="s" data-modo="tab" aria-pressed="${S.modo==='tab'}">Tabela</button>
 <select id="ver" aria-label="Ver pessoa"><option value="">Ver: todos</option>${nomes.map(n=>`<option ${n===S.ver?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div></div>
-<div class="row noprint" style="margin-bottom:10px"><button class="s" data-act="trava" aria-pressed="${!!S.trava}">🔒 Modo travar</button><button class="s" data-act="regerar">Regerar mantendo travados</button><button class="s" data-act="fix">Corrigir conflitos</button><button class="s" data-act="vars">Gerar 4 variações</button><button class="s" data-act="undo" ${S.hist&&S.hist.length?'':'disabled'}>Desfazer</button>
-<button class="s" id="copy">Copiar para planilha</button><button class="s" data-act="zap" ${S.ver?'':'disabled'}>Copiar mensagem da pessoa</button><button class="s" data-act="ics" title="Escolha uma pessoa em Ver para exportar só os plantões dela">Baixar agenda (.ics)</button><button class="s" data-act="print">Imprimir / PDF</button></div>
+<div class="row noprint" style="margin-bottom:10px"><button class="s" data-act="trava" aria-pressed="${!!S.trava}">🔒 Modo travar</button><button class="s" data-act="regerar">Gerar/atualizar mantendo travados</button><button class="s" data-act="fix">Corrigir conflitos</button><button class="s" data-act="undo" ${S.hist&&S.hist.length?'':'disabled'}>Desfazer</button>
+<button class="s" data-act="ics" title="Escolha uma pessoa em Ver para exportar só os plantões dela">Baixar agenda (.ics)</button><button class="s" data-act="print">Imprimir / PDF</button></div>
 <p class="${falta?'no':'ok'} tag">${falta?falta+' turno(s) sem cobertura completa':'Todos os turnos cobertos'}</p>
 <div class="noprint">${duros.length?`<div class="no"><b>${duros.length} conflito(s) com as regras:</b>${lst(duros)}</div>`:''}${leves.length?`<details class="mu"><summary>${leves.length} aviso(s) leve(s)</summary>${lst(leves)}</details>`:''}</div>
 <div class="chips">${r.resumo.map(x=>{const den=(x.np?x.np*12:x.cap)||1;return `<div class="chip" style="border-left:4px solid ${cor(x.n)}">${esc(x.n)}<b>${x.pl} plantões</b><span class="mu">${x.h} h (máx. ${x.cap}) · ${x.pf} em fim de semana${x.np?' · meta '+x.np:''}</span><div class="bar"><i style="width:${Math.min(100,x.h/den*100)}%;background:${x.h>den?'var(--bad)':'var(--ac)'}"></i></div></div>`}).join('')}</div></div>
-${vars}${S.modo==='tab'?'':vCal(r)}<div class="card tw" ${S.modo==='tab'?'':'hidden'}><table><tr><th>Data</th><th>Dia</th><th>Turno</th><th>Horário</th><th>Funcionário 1</th><th>Funcionário 2</th><th>Status</th></tr>
+${S.modo==='tab'?'':vCal(r)}<div class="card tw" ${S.modo==='tab'?'':'hidden'}><table><tr><th>Data</th><th>Dia</th><th>Turno</th><th>Horário</th><th>Funcionário 1</th><th>Funcionário 2</th><th>Status</th></tr>
 ${r.linhas.map(l=>{const ch=(l.cf||[]).some(c=>c.hard);return `<tr class="${l.ok&&!ch?(isHol(l.data)?'hol':l.fds?'wk':''):'bad'}"><td>${pad(l.data.getDate())}/${pad(l.data.getMonth()+1)}/${l.data.getFullYear()}</td><td>${l.dia}</td><td>${l.t}</td><td>${l.hr}</td><td>${l.ma?'📌 ':''}${sel(l,0)}</td><td>${l.mb?'📌 ':''}${sel(l,1)}</td><td>${ch?'CONFLITO':l.ok?'OK':'ATENÇÃO'}</td></tr>`}).join('')}</table></div>`}
 
-/* persistência da escala */
 function esqueleto(ano,mes){const total=new Date(ano,mes,0).getDate(),L=[];
   for(let dia=1;dia<=total;dia++){const data=new Date(ano,mes-1,dia),ds=data.getDay();
     (ds===0?['Diurno','Noturno']:['Noturno']).forEach(t=>L.push({idx:L.length,data,dia:DIAS[ds],t,hr:t==='Diurno'?'07:00-19:00':'19:00-07:00',fds:isFds(data),a:'SEM COBERTURA',b:'SEM COBERTURA',ma:false,mb:false,ea:false,eb:false,ka:false,kb:false,ok:false}));}
   return L}
 function guardar(){if(!S.res)return;S.saved[S.cfg.mes]=S.res.linhas.map(l=>[l.a,l.b,l.ma,l.mb,l.ea,l.eb,l.ka?1:0,l.kb?1:0]);save();}
-function restaurar(){S.res=null;S.hist=[];S.pick=null;S.vars=null;const sv=S.saved[S.cfg.mes];if(!sv)return;
+function restaurar(){S.res=null;S.hist=[];S.pick=null;const sv=S.saved[S.cfg.mes];if(!sv)return;
   const [a,m]=S.cfg.mes.split('-').map(Number),L=esqueleto(a,m);if(L.length!==sv.length)return;
   L.forEach((l,i)=>{[l.a,l.b,l.ma,l.mb,l.ea,l.eb]=sv[i];l.ka=!!sv[i][6];l.kb=!!sv[i][7];});
   const r={linhas:L,titulo:'Escala de '+MESES[m-1]+' de '+a};atualizar(r);S.res=r;}
-/* geração (Web Worker com alternativa síncrona) */
 function gerarAsync(opts){return new Promise((res,rej)=>{
   const sync=()=>{try{res(gerar(opts))}catch(e){rej(e)}};
   if(typeof Worker==='undefined'||typeof Blob==='undefined'||typeof URL==='undefined')return sync();
   let w;try{
-    const src='let S;const DIAS='+JSON.stringify(DIAS)+';const WH='+WH+',WU='+WU+',WNP='+WNP+',WCON='+WCON+',WTRI='+WTRI+',WFAIR='+WFAIR+',WWE='+WWE+',WPAR='+WPAR+',WPREF='+WPREF+';\nconst key='+key+';const isFds='+isFds+';const blocoFds='+blocoFds+';const parseISO='+parseISO+';\n'+rng+'\n'+gerar+'\nonmessage=e=>{S=e.data.S;try{postMessage({r:gerar(e.data.opts)})}catch(x){postMessage({err:String(x&&x.stack||x)})}};';
+    const src='let S;const DIAS='+JSON.stringify(DIAS)+';const WH='+WH+',WU='+WU+',WNP='+WNP+',WCON='+WCON+',WTRI='+WTRI+',WFAIR='+WFAIR+',WWE='+WWE+',WPAR='+WPAR+';\nconst key='+key+';const isFds='+isFds+';const blocoFds='+blocoFds+';const parseISO='+parseISO+';\n'+rng+'\n'+gerar+'\nonmessage=e=>{S=e.data.S;try{postMessage({r:gerar(e.data.opts)})}catch(x){postMessage({err:String(x&&x.stack||x)})}};';
     w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
   }catch(e){return sync();}
   w.onmessage=ev=>{w.terminate();ev.data.err?rej(new Error(ev.data.err)):res(ev.data.r)};
@@ -442,19 +426,12 @@ async function regerarTrava(){const r0=S.res;S.hist=S.hist||[];
   if(!r0.linhas.some(l=>l.ka||l.kb)&&!confirm('Nenhum turno está travado: isso gera uma escala nova do zero. Continuar?'))return;
   const lock=r0.linhas.map(l=>[l.ka&&l.a!=='SEM COBERTURA'?l.a:null,l.kb&&l.b!=='SEM COBERTURA'?l.b:null]);
   await rodarGerar({lock},'Regerando…',r=>{if(r.erro){S.erro=r.erro;return;}mesclar(r,r0,true);r.titulo=r0.titulo;atualizar(r);S.hist.push(snap(r0));r.toast={hard:r.conf.some(c=>c.hard),txt:'Escala regerada mantendo os turnos travados.'};S.res=r;guardar();});}
-async function variacoes(){S.busy='Gerando 4 variações…';view();
-  try{const rs=await Promise.all([1,2,3,4].map(i=>gerarAsync({runs:2,seed:i*1009})));
-    S.vars=rs.filter(r=>!r.erro).map(r=>{r.titulo=titulo();atualizar(r);r.st=stats(r);return r});}catch(e){S.erro=String(e&&e.message||e);}
-  S.busy='';view();}
 async function autoteste(){S.busy='Rodando autoteste…';S.teste=[];view();let [a,m]=S.cfg.mes.split('-').map(Number);
   for(let i=0;i<6;i++){const ms=a+'-'+pad(m),t0=Date.now();
     try{const r=await gerarAsync({mes:i?ms:undefined,runs:2});if(r.erro){S.teste.push({ms,erro:r.erro});break;}atualizar(r);const st=stats(r);S.teste.push({ms,unc:st.unc,hard:st.hard,soft:r.conf.filter(c=>!c.hard).length,ms2:Date.now()-t0});}
     catch(e){S.teste.push({ms,erro:String(e&&e.message||e)});break;}
     m++;if(m>12){m=1;a++;}S.busy='Autoteste '+(i+1)+'/6 concluído…';view();}
   S.busy='';view();}
-function copiar(txt,btn,rot){const ok=()=>{if(btn){btn.textContent='Copiado';setTimeout(()=>btn.textContent=rot,1800)}};
-  const fb=()=>{const x=document.createElement('textarea');x.value=txt;document.body.appendChild(x);x.select();try{document.execCommand('copy');ok()}catch(_){}x.remove()};
-  try{navigator.clipboard.writeText(txt).then(ok,fb)}catch(_){fb()}}
 function construirICS(pessoa){
   const r=S.res,esc2=x=>String(x).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'),
     fold=l=>{let o='',b=0,cur='';for(const ch of l){const n=new TextEncoder().encode(ch).length;if(b+n>74){o+=cur+'\r\n ';cur='';b=1;}cur+=ch;b+=n;}return o+cur},
@@ -465,7 +442,7 @@ function construirICS(pessoa){
     const h0=l.t==='Diurno'?7:19,d=l.data,ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()),outros=ns.filter(n=>n!==pessoa);
     out.push('BEGIN:VEVENT','UID:plantao-'+ymd+'-'+l.t[0]+'-'+(pessoa||'todos').replace(/[^A-Za-z0-9]/g,'')+'@escala-plantoes','DTSTAMP:'+stamp,'DTSTART:'+z(d,h0),'DTEND:'+z(d,h0+12),
       'SUMMARY:'+esc2('Plantão '+l.t+' ('+(l.t==='Diurno'?'07h às 19h':'19h às 07h')+')'+(pessoa?'':' - '+ns.join(', '))),
-      'DESCRIPTION:'+esc2('Plantão '+l.t.toLowerCase()+': '+(l.t==='Diurno'?'das 07h às 19h':'das 19h às 07h do dia seguinte')+(pessoa?'':'')+(pessoa?(outros.length?'\nCom: '+outros.join(', '):'\nSem parceiro escalado'):'\nEquipe: '+ns.join(', '))),
+      'DESCRIPTION:'+esc2('Plantão '+l.t.toLowerCase()+': '+(l.t==='Diurno'?'das 07h às 19h':'das 19h às 07h do dia seguinte')+(pessoa?(outros.length?'\nCom: '+outros.join(', '):'\nSem parceiro escalado'):'\nEquipe: '+ns.join(', '))),
       'TRANSP:OPAQUE','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Plantão em 2 horas','TRIGGER:-PT2H','END:VALARM','END:VEVENT');});
   out.push('END:VCALENDAR');return out.map(fold).join('\r\n')+'\r\n';}
 const ACT={
@@ -484,11 +461,8 @@ const ACT={
   padd(){const a=document.getElementById('pa').value,b=document.getElementById('pb').value,tipo=document.getElementById('pt').value;if(!a||!b||a===b)return;
     if(!S.pares.some(p=>p.a===a&&p.b===b&&p.tipo===tipo))S.pares.push({a,b,tipo});save();view();},
   trava(){S.trava=!S.trava;if(S.trava)S.pick=null;view();},
-  regerar(){regerarTrava()},fix(){corrigir()},vars(){variacoes()},teste(){autoteste()},
+  regerar(){regerarTrava()},fix(){corrigir()},teste(){autoteste()},
   undo(){const h=S.hist&&S.hist.pop();if(h){h.forEach((x,i)=>{const l=S.res.linhas[i];[l.a,l.b,l.ma,l.mb,l.ea,l.eb,l.ka,l.kb]=x;});atualizar(S.res);S.res.toast={hard:false,txt:'Última alteração desfeita.'};guardar();view();}},
-  usevar(t){const r=S.vars[+t.dataset.i];S.vars=null;S.hist=[];S.pick=null;S.res=r;guardar();view();},
-  novars(){S.vars=null;view();},
-  zap(t){if(S.ver)copiar(textoPessoa(S.ver),t,'Copiar mensagem da pessoa')},
   print(){window.print()},
   exp(){const d=JSON.stringify({v:2,cfg:S.cfg,func:S.func,un:S.un,fix:S.fix,hol:S.hol,prev:S.prev,pares:S.pares,saved:S.saved},null,1),u=URL.createObjectURL(new Blob([d],{type:'application/json'})),a=document.createElement('a');
     a.href=u;a.download='escala-plantoes-'+S.cfg.mes+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
@@ -500,7 +474,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='gen'){
     if(S.res&&S.res.linhas.some(l=>l.ea||l.eb||l.ka||l.kb)&&!confirm('Gerar de novo descarta as trocas e travas feitas manualmente. Continuar?'))return;
     S.tab='escala';scrollTo(0,0);
-    rodarGerar({},'Gerando escala…',r=>{if(r.erro){S.erro=r.erro;S.res=null;}else{S.erro='';r.titulo=titulo();atualizar(r);S.hist=[];S.pick=null;S.vars=null;S.res=r;guardar();}});}
+    rodarGerar({},'Gerando escala…',r=>{if(r.erro){S.erro=r.erro;S.res=null;}else{S.erro='';r.titulo=titulo();atualizar(r);S.hist=[];S.pick=null;S.res=r;guardar();}});}
   else if(t.id==='add'){S.func.push({nome:'Funcionario '+(S.func.length+1),ativo:true,peso:1,horas:0,np:0});save();view();}
   else if(t.dataset.del){const i=+t.dataset.del;if(confirm('Remover '+S.func[i].nome+'?')){S.func.splice(i,1);S.sel=0;save();view();}}
   else if(t.dataset.pdel!==undefined){S.pares.splice(+t.dataset.pdel,1);save();view();}
@@ -514,13 +488,12 @@ document.addEventListener('click',e=>{
     else{const p=S.pick;S.pick=null;if(p.i===i&&p.k===k)view();else editar(()=>trocar(p.i,p.k,i,k));}}
   else if(t.id==='clrfx'){Object.keys(S.fix).forEach(k=>{if(k.startsWith(S.cfg.mes))delete S.fix[k]});save();view();}
   else if(t.dataset.modo){S.modo=t.dataset.modo;view();}
-  else if(t.id==='copy'){copiar(['Data\tDia\tTurno\tHorario\tFuncionario 1\tFuncionario 2\tStatus'].concat(S.res.linhas.map(l=>[key(l.data).split('-').reverse().join('/'),l.dia,l.t,l.hr,l.a,l.b,l.ok?'OK':'ATENCAO'].join('\t'))).join('\n'),t,'Copiar para planilha');}
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.f!==undefined){const f=S.func[+t.dataset.f],k=t.dataset.k;
     if(k==='nome'){const o=f.nome.trim(),nn=t.value.trim();if(o!==nn&&S.un[o]){S.un[nn]=S.un[o];delete S.un[o];}
       if(o!==nn){Object.keys(S.fix).forEach(k=>{S.fix[k]=S.fix[k].map(x=>x===o?nn:x)});S.pares.forEach(p=>{if(p.a===o)p.a=nn;if(p.b===o)p.b=nn;});if(S.prev[o]){S.prev[nn]=S.prev[o];delete S.prev[o];}}f.nome=t.value;}
-    else if(k==='ativo')f.ativo=t.checked;else if(k==='pref')f.pref=t.value;else f[k]=Number(t.value)||0;save();}
+    else if(k==='ativo')f.ativo=t.checked;else f[k]=Number(t.value)||0;save();}
   else if(t.dataset.c){const k=t.dataset.c;S.cfg[k]=k==='mes'?t.value:(Number(t.value)||0);save();if(k==='mes')restaurar();}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.ed){const [i,k]=t.dataset.ed.split(':').map(Number);editar(()=>setSeat(i,k,t.value));}
