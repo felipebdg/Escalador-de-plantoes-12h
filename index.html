@@ -409,7 +409,7 @@ function vEscala(){
 <div class="row noprint"><button class="s" data-modo="cal" aria-pressed="${S.modo!=='tab'}">Calendário</button><button class="s" data-modo="tab" aria-pressed="${S.modo==='tab'}">Tabela</button>
 <select id="ver" aria-label="Ver pessoa"><option value="">Ver: todos</option>${nomes.map(n=>`<option ${n===S.ver?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div></div>
 <div class="row noprint" style="margin-bottom:10px"><button class="s" data-act="trava" aria-pressed="${!!S.trava}">🔒 Modo travar</button><button class="s" data-act="regerar">Gerar/atualizar mantendo travados</button><button class="s" data-act="fix">Corrigir conflitos</button><button class="s" data-act="undo" ${S.hist&&S.hist.length?'':'disabled'}>Desfazer</button><button class="s" data-act="salvarv">💾 Salvar versão</button><button class="s" data-act="versoes" aria-pressed="${!!S.vpanel}">🕘 Versões (${(S.versoes[S.cfg.mes]||[]).length})</button>
-<button class="s" data-act="ics" title="Escolha uma pessoa em Ver para exportar só os plantões dela">Baixar agenda (.ics)</button><button class="s" data-act="icszip" title="Um arquivo .ics por pessoa, num ZIP">Baixar .ics de todos (ZIP)</button><button class="s" data-act="print">Imprimir / PDF</button></div>
+<button class="s" data-act="ics" title="${S.ver?'Baixa o .ics só desta pessoa':'Baixa um ZIP com um .ics separado para cada funcionário'}">${S.ver?'Baixar agenda (.ics)':'Baixar agendas (.ics de cada um, ZIP)'}</button><button class="s" data-act="print">Imprimir / PDF</button></div>
 <p class="${falta?'no':'ok'} tag">${falta?falta+' turno(s) sem cobertura completa':'Todos os turnos cobertos'}</p>
 <div class="noprint">${duros.length?`<div class="no"><b>${duros.length} conflito(s) com as regras:</b>${lst(duros)}</div>`:''}${leves.length?`<details class="mu"><summary>${leves.length} aviso(s) leve(s)</summary>${lst(leves)}</details>`:''}</div>
 ${dgH}<div class="chips">${r.resumo.map(x=>{const den=(x.np?x.np*12:x.cap)||1;return `<div class="chip" style="border-left:4px solid ${cor(x.n)}">${esc(x.n)}<b>${x.pl} plantões</b><span class="mu">${x.h} h (máx. ${x.cap}) · ${x.pf} em fim de semana${x.np?' · meta '+x.np:''}</span><div class="bar"><i style="width:${Math.min(100,x.h/den*100)}%;background:${x.h>den?'var(--bad)':'var(--ac)'}"></i></div></div>`}).join('')}</div></div>
@@ -487,21 +487,20 @@ function montarZip(files){const enc=new TextEncoder(),parts=[],cen=[],d=new Date
 function zipPlantoes(){const enc=new TextEncoder(),nomes=S.func.filter(f=>f.ativo&&f.nome.trim()).map(f=>f.nome.trim()),files=[],usados=new Set();
   nomes.forEach(n=>{const txt=construirICS(n);if(txt.indexOf('BEGIN:VEVENT')<0)return;const base='plantoes-'+S.cfg.mes+'-'+n.replace(/[^A-Za-z0-9À-ÿ]+/g,'_');let nm=base+'.ics',c=2;
     while(usados.has(nm))nm=base+'_'+(c++)+'.ics';usados.add(nm);files.push({name:nm,data:enc.encode(txt)});});
-  if(files.length)files.push({name:'plantoes-'+S.cfg.mes+'-todos.ics',data:enc.encode(construirICS(''))});
   return files.length?montarZip(files):null;}
 function autoVersao(nome){if(!S.res)return;const l=S.versoes[S.cfg.mes]=S.versoes[S.cfg.mes]||[];l.unshift({nome,quando:new Date().toLocaleString('pt-BR'),s:snap(S.res)});while(l.length>20)l.pop();save();}
 function aplicarSnap(r,sn){sn.forEach((x,i)=>{const l=r.linhas[i];[l.a,l.b,l.ma,l.mb,l.ea,l.eb,l.ka,l.kb]=x;});}
 const ACT={
   icszip(){const z=zipPlantoes();if(!z){S.res.toast={hard:true,txt:'Não há plantões para exportar.'};view();return;}
     const u=URL.createObjectURL(z),a=document.createElement('a');a.href=u;a.download='agendas-plantoes-'+S.cfg.mes+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
-    S.res.toast={hard:false,txt:'ZIP gerado com um arquivo .ics por pessoa (mais um com todos). Extraia e envie a cada pessoa.'};view();},
+    S.res.toast={hard:false,txt:'ZIP gerado com um arquivo .ics separado para cada funcionário. Extraia e envie a cada pessoa.'};view();},
   salvarv(){const l=S.versoes[S.cfg.mes]||[],def='Versão '+(l.length+1),nome=typeof prompt==='function'?prompt('Nome da versão:',def):def;if(nome===null)return;
     autoVersao((nome||'').trim()||def);S.res.toast={hard:false,txt:'Versão salva.'};view();},
   versoes(){S.vpanel=!S.vpanel;view();},
   restv(t){const v=(S.versoes[S.cfg.mes]||[])[+t.dataset.i];if(!v||v.s.length!==S.res.linhas.length)return;
     S.hist=S.hist||[];autoVersao('Automática: antes de restaurar “'+v.nome+'”');S.hist.push(snap(S.res));aplicarSnap(S.res,v.s);atualizar(S.res);S.res.toast={hard:S.res.conf.some(c=>c.hard),txt:'Versão “'+v.nome+'” restaurada.'};guardar();view();},
   delv(t){const l=S.versoes[S.cfg.mes]||[];if(!l[+t.dataset.i]||!confirm('Excluir esta versão?'))return;l.splice(+t.dataset.i,1);save();view();},
-  ics(){const p=S.ver||'',txt=construirICS(p);if(txt.indexOf('BEGIN:VEVENT')<0){S.res.toast={hard:true,txt:'Não há plantões para exportar.'};view();return;}
+  ics(){const p=S.ver||'';if(!p){ACT.icszip();return;}const txt=construirICS(p);if(txt.indexOf('BEGIN:VEVENT')<0){S.res.toast={hard:true,txt:'Não há plantões para exportar.'};view();return;}
     const u=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='plantoes-'+S.cfg.mes+(p?'-'+p.replace(/[^A-Za-z0-9]+/g,'_'):'')+'.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
     S.res.toast={hard:false,txt:'Arquivo .ics gerado'+(p?' para '+p:' com todos os plantões')+'. Abra-o para importar na agenda.'};view();},
   rmark(){const n=S.func[S.sel].nome.trim(),a=new Set(S.un[n]||[]);let d1=+document.getElementById('r1').value,d2=+document.getElementById('r2').value;if(d1>d2)[d1,d2]=[d2,d1];
