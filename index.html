@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Escala de plantões</title>
+<title>Escala de plantões estagiários</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f3f5f8;--sf:#fff;--tx:#17222f;--mu:#5d6b7c;--ln:#d9dfe7;--ac:#1f4e78;--ac2:#e4edf6;--wk:#fff4dc;--bad:#b3261e;--badbg:#fdeceb;--ok:#1d6b3a}
@@ -79,7 +79,7 @@ button:disabled{opacity:.45;cursor:default}
 </head>
 <body>
 <header>
-  <h1>Escala de plantões</h1>
+  <h1>Escala de plantões estagiários</h1>
   <div class="row"><span id="saved" class="mu"></span><button class="p" id="gen">Gerar escala</button></div>
 </header>
 <main>
@@ -89,7 +89,7 @@ button:disabled{opacity:.45;cursor:default}
 <script>
 const DIAS=['Domingo','Segunda','Terca','Quarta','Quinta','Sexta','Sabado'];
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-const KEY='escala-plantoes-v1';
+const KEY='escala estagiarios';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let S={cfg:{mes:'2026-11',hs:30,hm:120,maxfs:1,pr:5,desc:12},func:[],un:{},sel:0,res:null,tab:'equipe',erro:'',modo:'cal',fix:{},hol:{},prev:{},pares:[],saved:{},versoes:{},ver:'',trava:false,busy:''};
 try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.func)S=Object.assign(S,o,{res:null,erro:''});}}catch(e){}
